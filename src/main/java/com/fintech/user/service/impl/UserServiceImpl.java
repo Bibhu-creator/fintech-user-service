@@ -8,6 +8,8 @@ import com.fintech.user.dto.request.RegisterRequest;
 import com.fintech.user.dto.request.UpdateProfileRequest;
 import com.fintech.user.dto.response.UserPageResponse;
 import com.fintech.user.dto.response.UserResponse;
+import com.fintech.user.dto.response.UserRolesResponse;
+import com.fintech.user.dto.response.UserStatusResponse;
 import com.fintech.user.exception.InvalidCredentialsException;
 import com.fintech.user.exception.UserAlreadyExistsException;
 import com.fintech.user.exception.UserException;
@@ -25,6 +27,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -246,6 +249,43 @@ public class UserServiceImpl implements UserService {
         log.info("User {} closed by admin {}", userId, adminUserId);
         return mapToResponse(saved);
     }
+
+    @Override
+    public UserStatusResponse getUserStatus(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> UserException.notFound(userId));
+
+        return UserStatusResponse.builder()
+                .userId(userId)
+                .status(user.getStatus())
+                .isActive(user.isActive())
+                .canTransact(user.getStatus().canTransact())
+                .build();
+    }
+
+    @Override
+    public UserRolesResponse getUserRoles(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> UserException.notFound(userId));
+
+        Set<String> roles = user.getRoles()
+                .stream()
+                .map(role -> role.getName())
+                .collect(java.util.stream.Collectors.toSet());
+
+        Set<String> permissions = user.getRoles()
+                .stream()
+                .flatMap(role -> role.getPermissions().stream())
+                .map(permission -> permission.getName())
+                .collect(java.util.stream.Collectors.toSet());
+
+        return UserRolesResponse.builder()
+                .userId(userId)
+                .roles(roles)
+                .permissions(permissions)
+                .build();
+    }
+
     private UserResponse mapToResponse(User user) {
         return UserResponse.builder()
                 .id(user.getId())
